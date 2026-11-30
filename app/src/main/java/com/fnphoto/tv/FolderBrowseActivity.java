@@ -7,6 +7,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.text.TextUtils;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -117,7 +118,7 @@ public class FolderBrowseActivity extends FragmentActivity {
         tvTitle.setTextColor(Color.parseColor("#F2F4F8"));
         tvTitle.setTextSize(34);
         tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        tvTitle.setLetterSpacing(0.01f);
+        setLetterSpacing(tvTitle, 0.01f);
         tvTitle.setSingleLine(true);
         tvTitle.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         tvTitle.setPadding(dp(64), dp(40), dp(64), 0);
@@ -143,7 +144,7 @@ public class FolderBrowseActivity extends FragmentActivity {
         tvFoldersTitle.setText("子文件夹");
         tvFoldersTitle.setTextColor(Color.parseColor("#6E7686"));
         tvFoldersTitle.setTextSize(12);
-        tvFoldersTitle.setLetterSpacing(0.14f);
+        setLetterSpacing(tvFoldersTitle, 0.14f);
         tvFoldersTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         tvFoldersTitle.setPadding(dp(70), dp(24), dp(64), dp(8));
         tvFoldersTitle.setVisibility(View.GONE);
@@ -166,7 +167,7 @@ public class FolderBrowseActivity extends FragmentActivity {
         tvPhotosTitle.setText("照片和视频");
         tvPhotosTitle.setTextColor(Color.parseColor("#6E7686"));
         tvPhotosTitle.setTextSize(12);
-        tvPhotosTitle.setLetterSpacing(0.14f);
+        setLetterSpacing(tvPhotosTitle, 0.14f);
         tvPhotosTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         tvPhotosTitle.setPadding(dp(70), dp(24), dp(64), dp(8));
         tvPhotosTitle.setVisibility(View.GONE);
@@ -190,6 +191,12 @@ public class FolderBrowseActivity extends FragmentActivity {
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void setLetterSpacing(TextView tv, float spacing) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            tv.setLetterSpacing(spacing);
+        }
     }
 
     private void initApi() {
