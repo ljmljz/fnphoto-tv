@@ -29,7 +29,15 @@ public class CachedImageLoader {
         void onBitmapLoaded(Bitmap bitmap);
         void onLoadFailed();
     }
-    
+
+    /**
+     * 缓存键包含目标尺寸：同一 URL 在“小预览(150x150)”与“详情大图(屏幕尺寸)”下
+     * 分别缓存，避免小预览覆盖大图缓存导致详情变模糊。
+     */
+    private static String cacheKey(String url, int width, int height) {
+        return url + "@" + width + "x" + height;
+    }
+
     /**
      * 加载图片（带缓存）
      * @param context 上下文
@@ -42,9 +50,10 @@ public class CachedImageLoader {
     public static void loadImage(Context context, String url, String token, 
                                   int width, int height, ImageLoadCallback callback) {
         ImageCacheManager cacheManager = ImageCacheManager.getInstance(context);
+        final String key = cacheKey(url, width, height);
         
         // 1. 先检查内存/磁盘缓存
-        Bitmap cachedBitmap = cacheManager.getCachedBitmap(url);
+        Bitmap cachedBitmap = cacheManager.getCachedBitmap(key);
         if (cachedBitmap != null && !cachedBitmap.isRecycled()) {
             Log.d(TAG, "Using cached image for: " + url);
             callback.onBitmapLoaded(cachedBitmap);
@@ -52,7 +61,7 @@ public class CachedImageLoader {
         }
         
         // 2. 检查缓存文件（用于Glide直接从文件加载）
-        File cacheFile = cacheManager.getCacheFile(url);
+        File cacheFile = cacheManager.getCacheFile(key);
         if (cacheFile != null) {
             // 从缓存文件加载
             Log.d(TAG, "Loading from cache file: " + url);
@@ -72,20 +81,20 @@ public class CachedImageLoader {
                         @Override
                         public void onLoadFailed(@Nullable Drawable errorDrawable) {
                             // 缓存文件损坏，从网络加载
-                            loadFromNetwork(context, url, token, width, height, callback);
+                            loadFromNetwork(context, url, key, token, width, height, callback);
                         }
                     });
             return;
         }
         
         // 3. 从网络加载
-        loadFromNetwork(context, url, token, width, height, callback);
+        loadFromNetwork(context, url, key, token, width, height, callback);
     }
     
     /**
      * 从网络加载并缓存
      */
-    private static void loadFromNetwork(Context context, String url, String token,
+    private static void loadFromNetwork(Context context, String url, String cacheKey, String token,
                                         int width, int height, ImageLoadCallback callback) {
         Log.d(TAG, "Loading from network: " + url);
         
@@ -104,7 +113,7 @@ public class CachedImageLoader {
                     @Override
                     public void onResourceReady(@NonNull Bitmap resource, @Nullable Transition<? super Bitmap> transition) {
                         // 保存到缓存
-                        cacheManager.saveBitmapToCache(url, resource);
+                        cacheManager.saveBitmapToCache(cacheKey, resource);
                         callback.onBitmapLoaded(resource);
                     }
                     
