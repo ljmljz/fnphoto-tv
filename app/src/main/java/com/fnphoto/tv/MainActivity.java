@@ -266,9 +266,11 @@ public class MainActivity extends FragmentActivity {
             case "tags":
             case "smart":
             case "media_types":
-            case "shared":
                 Toast.makeText(this, "功能开发中: " + item.getTitle(), Toast.LENGTH_SHORT).show();
                 drawerLayout.closeDrawer(GravityCompat.END);
+                return;
+            case "shared":
+                openShared();
                 return;
         }
         
@@ -284,6 +286,12 @@ public class MainActivity extends FragmentActivity {
     private void openSearch() {
         drawerLayout.closeDrawer(GravityCompat.END);
         Intent intent = new Intent(this, SearchActivity.class);
+        startActivity(intent);
+    }
+
+    private void openShared() {
+        drawerLayout.closeDrawer(GravityCompat.END);
+        Intent intent = new Intent(this, SharedActivity.class);
         startActivity(intent);
     }
     

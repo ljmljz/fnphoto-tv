@@ -60,5 +60,9 @@
             android:name=".SearchActivity"
             android:screenOrientation="landscape"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".SharedActivity"
+            android:screenOrientation="landscape" />
     </application>
 </manifest>
