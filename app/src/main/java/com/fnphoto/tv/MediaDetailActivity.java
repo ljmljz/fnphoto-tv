@@ -220,14 +220,27 @@ public class MediaDetailActivity extends FragmentActivity {
                         }
                     });
         } else {
-            // 原图未缓存：先显示缩略图占位，加载动画保持在最上层
+            // 原图未缓存：先显示缩略图占位，同时尝试加载原图。
+            // 只有当天缩略图和原图都加载失败、屏幕上什么都没有时才提示失败。
             String thumbUrl = item.getThumbnailUrl();
             final boolean hasThumb = thumbUrl != null && !thumbUrl.isEmpty();
+            final boolean[] shown = {false};
+            final boolean[] thumbFailed = {!hasThumb};
+            final boolean[] origFailed = {mediaUrl == null || mediaUrl.isEmpty()};
+
+            final Runnable maybeShowError = () -> {
+                if (!shown[0] && (imageView == null || imageView.getDrawable() == null)
+                        && thumbFailed[0] && origFailed[0]) {
+                    Toast.makeText(MediaDetailActivity.this, "图片加载失败", Toast.LENGTH_SHORT).show();
+                }
+            };
+
             if (hasThumb) {
                 CachedImageLoader.loadImage(this, thumbUrl, token, screenWidth, screenHeight,
                         new CachedImageLoader.ImageLoadCallback() {
                             @Override
                             public void onBitmapLoaded(Bitmap bitmap) {
+                                shown[0] = true;
                                 imageView.setImageBitmap(bitmap);
                                 // 缩略图设完后，重新把加载动画置于最上层
                                 if (loadingIndicator != null) {
@@ -235,26 +248,31 @@ public class MediaDetailActivity extends FragmentActivity {
                                 }
                             }
                             @Override
-                            public void onLoadFailed() {}
+                            public void onLoadFailed() {
+                                thumbFailed[0] = true;
+                                maybeShowError.run();
+                            }
                         });
             }
 
-            if (mediaUrl != null && !mediaUrl.isEmpty()) {
+            if (!origFailed[0]) {
                 CachedImageLoader.loadImage(this, mediaUrl, token, screenWidth, screenHeight,
                         new CachedImageLoader.ImageLoadCallback() {
                             @Override
                             public void onBitmapLoaded(Bitmap bitmap) {
+                                shown[0] = true;
                                 hideLoading();
                                 imageView.setImageBitmap(bitmap);
                             }
                             @Override
                             public void onLoadFailed() {
+                                origFailed[0] = true;
                                 hideLoading();
-                                if (!hasThumb && (imageView == null || imageView.getDrawable() == null)) {
-                                    Toast.makeText(MediaDetailActivity.this, "图片加载失败", Toast.LENGTH_SHORT).show();
-                                }
+                                maybeShowError.run();
                             }
                         });
+            } else if (thumbFailed[0]) {
+                maybeShowError.run();
             }
         }
 
