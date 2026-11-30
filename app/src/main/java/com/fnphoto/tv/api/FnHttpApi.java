@@ -85,6 +85,42 @@ public interface FnHttpApi {
         @Header("accesstoken") String accesstoken,
         @Header("authx") String authx
     );
+
+    // ==================== 标签 / 智能分类 / 媒体类型 ====================
+
+    /**
+     * 标签列表（含封面/数量，网页版标签页使用）
+     * GET /p/api/v1/explore/tags?offset=0&limit=-1
+     */
+    @GET("/p/api/v1/explore/tags")
+    Call<TagListResponse> getTags(
+        @Header("accesstoken") String accesstoken,
+        @Header("authx") String authx,
+        @Query("offset") int offset,
+        @Query("limit") int limit
+    );
+
+    /**
+     * 媒体类型列表
+     * GET /p/api/v1/media_category/list
+     */
+    @GET("/p/api/v1/media_category/list")
+    Call<MediaCategoryListResponse> getMediaCategories(
+        @Header("accesstoken") String accesstoken,
+        @Header("authx") String authx
+    );
+
+    /**
+     * 智能分类（场景 / 信息）
+     * GET /p/api/v1/ai-smart-rec/categories?limit=-1&mainCategory=scene
+     */
+    @GET("/p/api/v1/ai-smart-rec/categories")
+    Call<SmartCategoryListResponse> getSmartCategories(
+        @Header("accesstoken") String accesstoken,
+        @Header("authx") String authx,
+        @Query("limit") int limit,
+        @Query("mainCategory") String mainCategory
+    );
     
     // ==================== 上传相关接口 ====================
     
@@ -491,6 +527,64 @@ public interface FnHttpApi {
         public int videoCount;
         public int albumCategory;
         public int displayType;
+    }
+
+    // ==================== 标签 / 媒体类型 / 智能分类 ====================
+
+    class TagListResponse {
+        public int code;
+        public String msg;
+        public TagListData data;
+    }
+
+    class TagListData {
+        public List<TagItem> list;
+    }
+
+    class TagItem {
+        public int id;
+        public String tagName;
+        public String name;
+        public int itemCount;
+        public String posterUrl;
+    }
+
+    class MediaCategoryListResponse {
+        public int code;
+        public String msg;
+        public MediaCategoryListData data;
+    }
+
+    class MediaCategoryListData {
+        public List<MediaCategoryItem> list;
+    }
+
+    class MediaCategoryItem {
+        public int id;
+        public int category;
+        public String uuid;
+        public int count;
+    }
+
+    class SmartCategoryListResponse {
+        public int code;
+        public String msg;
+        public SmartCategoryListData data;
+    }
+
+    class SmartCategoryListData {
+        public List<SmartCategoryItem> list;
+    }
+
+    class SmartCategoryItem {
+        public String name;
+        public int itemCount;
+        public SmartPoster poster;
+    }
+
+    class SmartPoster {
+        public int photoId;
+        public String uuid;
     }
     
     // 照片列表
