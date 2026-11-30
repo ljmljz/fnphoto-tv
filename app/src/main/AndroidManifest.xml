@@ -64,5 +64,9 @@
         <activity
             android:name=".SharedActivity"
             android:screenOrientation="landscape" />
+
+        <activity
+            android:name=".CategoriesActivity"
+            android:screenOrientation="landscape" />
     </application>
 </manifest>

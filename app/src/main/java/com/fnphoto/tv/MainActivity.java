@@ -263,11 +263,17 @@ public class MainActivity extends FragmentActivity {
                 logout();
                 return;
             case "map":
-            case "tags":
-            case "smart":
-            case "media_types":
                 Toast.makeText(this, "功能开发中: " + item.getTitle(), Toast.LENGTH_SHORT).show();
                 drawerLayout.closeDrawer(GravityCompat.END);
+                return;
+            case "tags":
+                openCategories(CategoriesActivity.MODE_TAGS);
+                return;
+            case "smart":
+                openCategories(CategoriesActivity.MODE_SMART);
+                return;
+            case "media_types":
+                openCategories(CategoriesActivity.MODE_MEDIA);
                 return;
             case "shared":
                 openShared();
@@ -292,6 +298,13 @@ public class MainActivity extends FragmentActivity {
     private void openShared() {
         drawerLayout.closeDrawer(GravityCompat.END);
         Intent intent = new Intent(this, SharedActivity.class);
+        startActivity(intent);
+    }
+
+    private void openCategories(String mode) {
+        drawerLayout.closeDrawer(GravityCompat.END);
+        Intent intent = new Intent(this, CategoriesActivity.class);
+        intent.putExtra(CategoriesActivity.EXTRA_MODE, mode);
         startActivity(intent);
     }
     
