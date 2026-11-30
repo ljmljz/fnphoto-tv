@@ -196,15 +196,20 @@ public class MediaDetailActivity extends FragmentActivity {
             loadingIndicator.bringToFront();
         }
 
-        String mediaUrl = item.getMediaUrl();
+        // 与 fnOS 网页版一致：详情“大图”使用中等预览（mUrl，实际为高清大图，
+        // 例如 2276x1280）。服务端的 originalUrl(/o/) 在该 NAS 上不可用（404），
+        // 网页版同样不使用它，因此这里不再请求原图，避免 404 噪音与误导性报错。
+        String imageUrl = item.getThumbnailUrl();
+        if (imageUrl == null || imageUrl.isEmpty()) {
+            imageUrl = item.getMediaUrl();
+        }
 
-        // 检查原图是否已有缓存
-        ImageCacheManager cacheManager = ImageCacheManager.getInstance(this);
-        boolean originalCached = mediaUrl != null && !mediaUrl.isEmpty() && cacheManager.isCacheValid(mediaUrl);
-
-        if (originalCached) {
-            // 原图已缓存：直接加载，不要缩略图占位
-            CachedImageLoader.loadImage(this, mediaUrl, token, screenWidth, screenHeight,
+        if (imageUrl == null || imageUrl.isEmpty()) {
+            hideLoading();
+            Toast.makeText(this, "图片加载失败", Toast.LENGTH_SHORT).show();
+        } else {
+            final String finalUrl = imageUrl;
+            CachedImageLoader.loadImage(this, finalUrl, token, screenWidth, screenHeight,
                     new CachedImageLoader.ImageLoadCallback() {
                         @Override
                         public void onBitmapLoaded(Bitmap bitmap) {
@@ -214,66 +219,9 @@ public class MediaDetailActivity extends FragmentActivity {
                         @Override
                         public void onLoadFailed() {
                             hideLoading();
-                            if (imageView == null || imageView.getDrawable() == null) {
-                                Toast.makeText(MediaDetailActivity.this, "图片加载失败", Toast.LENGTH_SHORT).show();
-                            }
+                            Toast.makeText(MediaDetailActivity.this, "图片加载失败", Toast.LENGTH_SHORT).show();
                         }
                     });
-        } else {
-            // 原图未缓存：先显示缩略图占位，同时尝试加载原图。
-            // 只有当天缩略图和原图都加载失败、屏幕上什么都没有时才提示失败。
-            String thumbUrl = item.getThumbnailUrl();
-            final boolean hasThumb = thumbUrl != null && !thumbUrl.isEmpty();
-            final boolean[] shown = {false};
-            final boolean[] thumbFailed = {!hasThumb};
-            final boolean[] origFailed = {mediaUrl == null || mediaUrl.isEmpty()};
-
-            final Runnable maybeShowError = () -> {
-                if (!shown[0] && (imageView == null || imageView.getDrawable() == null)
-                        && thumbFailed[0] && origFailed[0]) {
-                    Toast.makeText(MediaDetailActivity.this, "图片加载失败", Toast.LENGTH_SHORT).show();
-                }
-            };
-
-            if (hasThumb) {
-                CachedImageLoader.loadImage(this, thumbUrl, token, screenWidth, screenHeight,
-                        new CachedImageLoader.ImageLoadCallback() {
-                            @Override
-                            public void onBitmapLoaded(Bitmap bitmap) {
-                                shown[0] = true;
-                                imageView.setImageBitmap(bitmap);
-                                // 缩略图设完后，重新把加载动画置于最上层
-                                if (loadingIndicator != null) {
-                                    loadingIndicator.bringToFront();
-                                }
-                            }
-                            @Override
-                            public void onLoadFailed() {
-                                thumbFailed[0] = true;
-                                maybeShowError.run();
-                            }
-                        });
-            }
-
-            if (!origFailed[0]) {
-                CachedImageLoader.loadImage(this, mediaUrl, token, screenWidth, screenHeight,
-                        new CachedImageLoader.ImageLoadCallback() {
-                            @Override
-                            public void onBitmapLoaded(Bitmap bitmap) {
-                                shown[0] = true;
-                                hideLoading();
-                                imageView.setImageBitmap(bitmap);
-                            }
-                            @Override
-                            public void onLoadFailed() {
-                                origFailed[0] = true;
-                                hideLoading();
-                                maybeShowError.run();
-                            }
-                        });
-            } else if (thumbFailed[0]) {
-                maybeShowError.run();
-            }
         }
 
         imageView.setOnClickListener(v -> finish());
@@ -294,15 +242,19 @@ public class MediaDetailActivity extends FragmentActivity {
             if (idx == currentIndex) continue;
             final int preloadIdx = idx;
             MediaItem item = mediaList.get(preloadIdx);
-            String url = item.getMediaUrl();
+            String url = item.getThumbnailUrl();
+            if (url == null || url.isEmpty()) {
+                url = item.getMediaUrl();
+            }
             if (url != null && !url.isEmpty()) {
+                final String preloadUrl = url;
                 ImageCacheManager cacheManager = ImageCacheManager.getInstance(this);
-                if (!cacheManager.isCacheValid(url)) {
-                    CachedImageLoader.loadImage(this, url, token, screenWidth, screenHeight,
+                if (!cacheManager.isCacheValid(preloadUrl)) {
+                    CachedImageLoader.loadImage(this, preloadUrl, token, screenWidth, screenHeight,
                             new CachedImageLoader.ImageLoadCallback() {
                                 @Override
                                 public void onBitmapLoaded(Bitmap bitmap) {
-                                    Log.d(TAG, "Preloaded photo " + preloadIdx + ": " + url);
+                                    Log.d(TAG, "Preloaded photo " + preloadIdx + ": " + preloadUrl);
                                 }
                                 @Override
                                 public void onLoadFailed() {}
