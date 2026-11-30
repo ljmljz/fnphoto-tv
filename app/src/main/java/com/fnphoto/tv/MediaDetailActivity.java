@@ -222,7 +222,8 @@ public class MediaDetailActivity extends FragmentActivity {
         } else {
             // 原图未缓存：先显示缩略图占位，加载动画保持在最上层
             String thumbUrl = item.getThumbnailUrl();
-            if (thumbUrl != null && !thumbUrl.isEmpty()) {
+            final boolean hasThumb = thumbUrl != null && !thumbUrl.isEmpty();
+            if (hasThumb) {
                 CachedImageLoader.loadImage(this, thumbUrl, token, screenWidth, screenHeight,
                         new CachedImageLoader.ImageLoadCallback() {
                             @Override
@@ -249,7 +250,9 @@ public class MediaDetailActivity extends FragmentActivity {
                             @Override
                             public void onLoadFailed() {
                                 hideLoading();
-                                Toast.makeText(MediaDetailActivity.this, "图片加载失败", Toast.LENGTH_SHORT).show();
+                                if (!hasThumb && (imageView == null || imageView.getDrawable() == null)) {
+                                    Toast.makeText(MediaDetailActivity.this, "图片加载失败", Toast.LENGTH_SHORT).show();
+                                }
                             }
                         });
             }
