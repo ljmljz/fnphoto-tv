@@ -248,18 +248,15 @@ public class MediaDetailActivity extends FragmentActivity {
             }
             if (url != null && !url.isEmpty()) {
                 final String preloadUrl = url;
-                ImageCacheManager cacheManager = ImageCacheManager.getInstance(this);
-                if (!cacheManager.isCacheValid(preloadUrl)) {
-                    CachedImageLoader.loadImage(this, preloadUrl, token, screenWidth, screenHeight,
-                            new CachedImageLoader.ImageLoadCallback() {
-                                @Override
-                                public void onBitmapLoaded(Bitmap bitmap) {
-                                    Log.d(TAG, "Preloaded photo " + preloadIdx + ": " + preloadUrl);
-                                }
-                                @Override
-                                public void onLoadFailed() {}
-                            });
-                }
+                CachedImageLoader.loadImage(this, preloadUrl, token, screenWidth, screenHeight,
+                        new CachedImageLoader.ImageLoadCallback() {
+                            @Override
+                            public void onBitmapLoaded(Bitmap bitmap) {
+                                Log.d(TAG, "Preloaded photo " + preloadIdx + ": " + preloadUrl);
+                            }
+                            @Override
+                            public void onLoadFailed() {}
+                        });
             }
         }
     }
