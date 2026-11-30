@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -109,7 +110,7 @@ public class SearchActivity extends FragmentActivity {
         tvTitle.setTextColor(Color.parseColor("#F2F4F8"));
         tvTitle.setTextSize(34);
         tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        tvTitle.setLetterSpacing(0.01f);
+        setLetterSpacing(tvTitle, 0.01f);
         tvTitle.setPadding(dp(64), dp(40), dp(64), 0);
         rootLayout.addView(tvTitle);
 
@@ -272,6 +273,12 @@ public class SearchActivity extends FragmentActivity {
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void setLetterSpacing(TextView tv, float spacing) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            tv.setLetterSpacing(spacing);
+        }
     }
 
     @Override

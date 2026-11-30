@@ -3,6 +3,7 @@ package com.fnphoto.tv;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -64,7 +65,7 @@ public class SettingsActivity extends FragmentActivity {
         tvTitle.setTextColor(TEXT_PRIMARY);
         tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34);
         tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        tvTitle.setLetterSpacing(0.01f);
+        setLetterSpacing(tvTitle, 0.01f);
         contentLayout.addView(tvTitle);
 
         TextView tvSubtitle = new TextView(this);
@@ -130,7 +131,7 @@ public class SettingsActivity extends FragmentActivity {
         header.setText(title);
         header.setTextColor(TEXT_TERTIARY);
         header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        header.setLetterSpacing(0.14f);
+        setLetterSpacing(header, 0.14f);
         header.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -225,6 +226,12 @@ public class SettingsActivity extends FragmentActivity {
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void setLetterSpacing(TextView tv, float spacing) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            tv.setLetterSpacing(spacing);
+        }
     }
 
     @Override
