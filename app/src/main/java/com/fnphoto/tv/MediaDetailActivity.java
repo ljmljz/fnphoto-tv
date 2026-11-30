@@ -6,13 +6,19 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Matrix;
+import android.graphics.RectF;
+import android.graphics.SurfaceTexture;
 import android.graphics.drawable.Drawable;
+import android.media.MediaMetadataRetriever;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.Surface;
+import android.view.TextureView;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -37,6 +43,7 @@ import com.fnphoto.tv.player.AuthenticatedHttpDataSourceFactory;
 import com.google.android.exoplayer2.Player;
 import com.google.android.exoplayer2.SimpleExoPlayer;
 import com.google.android.exoplayer2.source.ProgressiveMediaSource;
+import com.google.android.exoplayer2.ui.AspectRatioFrameLayout;
 import com.google.android.exoplayer2.ui.PlayerView;
 
 import java.text.SimpleDateFormat;
@@ -207,7 +214,9 @@ public class MediaDetailActivity extends FragmentActivity {
                         @Override
                         public void onLoadFailed() {
                             hideLoading();
-                            Toast.makeText(MediaDetailActivity.this, "图片加载失败", Toast.LENGTH_SHORT).show();
+                            if (imageView == null || imageView.getDrawable() == null) {
+                                Toast.makeText(MediaDetailActivity.this, "图片加载失败", Toast.LENGTH_SHORT).show();
+                            }
                         }
                     });
         } else {
@@ -376,7 +385,13 @@ public class MediaDetailActivity extends FragmentActivity {
         String videoUrl = baseUrl + "/p/api/v1/stream/v/" + videoId;
         Log.d(TAG, "Playing video: " + videoUrl);
 
-        if (!tryExoPlayer(videoUrl)) {
+        // API < 21 时 ExoPlayer 无法应用容器中烧录的旋转矩阵（如 iPhone MOV），
+        // 直接使用可自行处理旋转的 MediaPlayer 路径。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            if (!tryExoPlayer(videoUrl)) {
+                setupMediaPlayer(videoUrl);
+            }
+        } else {
             setupMediaPlayer(videoUrl);
         }
     }
@@ -387,6 +402,8 @@ public class MediaDetailActivity extends FragmentActivity {
             playerView.setLayoutParams(new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.MATCH_PARENT));
+            // 保持原始宽高比，避免画面被拉伸变形
+            playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
             container.addView(playerView);
 
             player = new SimpleExoPlayer.Builder(this).build();
@@ -441,33 +458,46 @@ public class MediaDetailActivity extends FragmentActivity {
         }
     }
 
-    private void setupMediaPlayer(String videoUrl) {
+    private void setupMediaPlayer(final String videoUrl) {
         try {
-            android.view.SurfaceView sv = new android.view.SurfaceView(this);
-            sv.setLayoutParams(new FrameLayout.LayoutParams(
+            final TextureView textureView = new TextureView(this);
+            textureView.setLayoutParams(new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.MATCH_PARENT));
-            container.addView(sv);
+            container.addView(textureView);
 
             final android.media.MediaPlayer mp = new android.media.MediaPlayer();
-            java.util.Map<String, String> headers = new java.util.HashMap<>();
+            final java.util.Map<String, String> headers = new java.util.HashMap<>();
             headers.put("accesstoken", token != null ? token : "");
             mp.setDataSource(this, android.net.Uri.parse(videoUrl), headers);
 
-            sv.getHolder().addCallback(new android.view.SurfaceHolder.Callback() {
+            // iPhone 等设备会把旋转信息烧录进 MOV 容器（tkhd 矩阵），这里读取后二次校正。
+            final int[] rotation = {0};
+            readVideoRotationAsync(videoUrl, headers, rotation, textureView, mp);
+
+            textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
                 @Override
-                public void surfaceCreated(android.view.SurfaceHolder holder) {
-                    mp.setDisplay(holder);
+                public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) {
+                    mp.setSurface(new Surface(st));
                     mp.prepareAsync();
                 }
                 @Override
-                public void surfaceChanged(android.view.SurfaceHolder holder, int format, int w, int h) {}
+                public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) {
+                    applyVideoTransform(textureView, rotation[0], mp.getVideoWidth(), mp.getVideoHeight());
+                }
                 @Override
-                public void surfaceDestroyed(android.view.SurfaceHolder holder) {}
+                public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
+                    return true;
+                }
+                @Override
+                public void onSurfaceTextureUpdated(SurfaceTexture st) {}
             });
 
+            mp.setOnVideoSizeChangedListener((m, w, h) ->
+                    applyVideoTransform(textureView, rotation[0], w, h));
             mp.setOnPreparedListener(mp2 -> {
                 hideLoading();
+                applyVideoTransform(textureView, rotation[0], mp2.getVideoWidth(), mp2.getVideoHeight());
                 mp2.start();
             });
             mp.setOnErrorListener((mp2, what, extra) -> {
@@ -488,6 +518,70 @@ public class MediaDetailActivity extends FragmentActivity {
             Toast.makeText(MediaDetailActivity.this,
                     "视频播放失败", Toast.LENGTH_LONG).show();
         }
+    }
+
+    /**
+     * 在后台线程读取视频容器中烧录的旋转角度（如 iPhone MOV 的 tkhd 矩阵），
+     * 避免阻塞 UI。读取成功后回调到主线程重新校正画面。
+     */
+    private void readVideoRotationAsync(final String url, final java.util.Map<String, String> headers,
+                                        final int[] rotationOut, final TextureView textureView,
+                                        final android.media.MediaPlayer mp) {
+        new Thread(() -> {
+            MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+            try {
+                retriever.setDataSource(url, headers);
+                String rot = retriever.extractMetadata(
+                        MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION);
+                if (rot != null) {
+                    int deg = ((Integer.parseInt(rot) % 360) + 360) % 360;
+                    rotationOut[0] = deg;
+                    Log.d(TAG, "Video rotation from metadata: " + deg);
+                    runOnUiThread(() -> applyVideoTransform(
+                            textureView, deg, mp.getVideoWidth(), mp.getVideoHeight()));
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Failed to read video rotation metadata", e);
+            } finally {
+                try {
+                    retriever.release();
+                } catch (Exception ignored) {
+                }
+            }
+        }, "video-rotation").start();
+    }
+
+    /**
+     * 对 TextureView 应用旋转并按比例居中显示（letterbox），
+     * 同时修正旋转与宽高比，避免画面被拉伸变形。
+     */
+    private void applyVideoTransform(TextureView textureView, int rotation, int videoW, int videoH) {
+        if (textureView == null) return;
+        int viewW = textureView.getWidth();
+        int viewH = textureView.getHeight();
+        if (viewW <= 0 || viewH <= 0 || videoW <= 0 || videoH <= 0) return;
+
+        Matrix matrix = new Matrix();
+        RectF viewRect = new RectF(0, 0, viewW, viewH);
+        RectF bufferRect = new RectF(0, 0, videoW, videoH);
+        float cx = viewRect.centerX();
+        float cy = viewRect.centerY();
+
+        // 先把默认“拉伸铺满”的画面还原为原始宽高比，并居中
+        bufferRect.offset(cx - bufferRect.centerX(), cy - bufferRect.centerY());
+        matrix.setRectToRect(viewRect, bufferRect, Matrix.ScaleToFit.FILL);
+
+        // 再按旋转后的实际朝向等比缩放至完整可见
+        float scale;
+        if (rotation == 90 || rotation == 270) {
+            scale = Math.min((float) viewW / videoH, (float) viewH / videoW);
+        } else {
+            scale = Math.min((float) viewW / videoW, (float) viewH / videoH);
+        }
+        matrix.postScale(scale, scale, cx, cy);
+        matrix.postRotate(rotation, cx, cy);
+
+        textureView.setTransform(matrix);
     }
 
     private void applyZoom() {
