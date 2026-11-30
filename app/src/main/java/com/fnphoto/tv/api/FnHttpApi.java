@@ -45,6 +45,46 @@ public interface FnHttpApi {
         @Query("offset") int offset,
         @Query("limit") int limit
     );
+
+    // ==================== 共享接口 ====================
+
+    /**
+     * 他人共享给我的相册
+     * GET /p/api/v1/album_grant/list_to_me
+     */
+    @GET("/p/api/v1/album_grant/list_to_me")
+    Call<AlbumGrantListResponse> getSharedToMe(
+        @Header("accesstoken") String accesstoken,
+        @Header("authx") String authx,
+        @Query("offset") int offset,
+        @Query("limit") int limit,
+        @Query("sort_by") String sortBy,
+        @Query("sort_direction") String sortDirection
+    );
+
+    /**
+     * 我共享出去的相册
+     * GET /p/api/v1/album_grant/list_mine
+     */
+    @GET("/p/api/v1/album_grant/list_mine")
+    Call<AlbumGrantListResponse> getSharedMine(
+        @Header("accesstoken") String accesstoken,
+        @Header("authx") String authx,
+        @Query("offset") int offset,
+        @Query("limit") int limit,
+        @Query("sort_by") String sortBy,
+        @Query("sort_direction") String sortDirection
+    );
+
+    /**
+     * 分享链接列表
+     * GET /p/api/v1/share_link/list
+     */
+    @GET("/p/api/v1/share_link/list")
+    Call<ShareLinkListResponse> getShareLinks(
+        @Header("accesstoken") String accesstoken,
+        @Header("authx") String authx
+    );
     
     // ==================== 上传相关接口 ====================
     
@@ -392,6 +432,65 @@ public interface FnHttpApi {
         public String endDateTime;
         public int shared;
         public int ownerId;
+    }
+
+    // ==================== 共享相册 / 分享链接 ====================
+
+    class AlbumGrantListResponse {
+        public int code;
+        public String msg;
+        public AlbumGrantListData data;
+    }
+
+    class AlbumGrantListData {
+        public List<AlbumGrantItem> list;
+    }
+
+    class AlbumGrantItem {
+        public int albumId;
+        public String albumName;
+        public String name;
+        public int coverId;
+        public String coverUUID;
+        public String coverUrl;
+        public int photoCount;
+        public int videoCount;
+        public String ownerName;
+        public String shareModTime;
+        public long expireTime;
+        public long validTo;
+        public int albumCategory;
+        public int category;
+        public int permission;
+        public int shared;
+    }
+
+    class ShareLinkListResponse {
+        public int code;
+        public String msg;
+        public ShareLinkListData data;
+    }
+
+    class ShareLinkListData {
+        public List<ShareLinkItem> list;
+    }
+
+    class ShareLinkItem {
+        public long id;
+        public String name;
+        public String taskId;
+        public int owner;
+        public int albumId;
+        public String password;
+        public long validTo;
+        public String url;
+        public int coverId;
+        public String coverUUID;
+        public int status;
+        public int photoCount;
+        public int videoCount;
+        public int albumCategory;
+        public int displayType;
     }
     
     // 照片列表
